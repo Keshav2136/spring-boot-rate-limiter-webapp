@@ -1,53 +1,47 @@
-# Spring Boot Rate Limiter API
+# Rate Limiter API (Spring Boot)
 
-![Java](https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+Token-bucket rate limiter service. Each key (user id, API key, IP, route, ...)
+gets its own bucket that refills continuously at `limit / windowSeconds`
+tokens per second, so bursts up to the limit are allowed and then requests
+are rejected with HTTP 429 plus a `Retry-After` header.
 
-A Spring Boot REST API project demonstrating API rate limiting — controlling how many requests a client can make within a time window to protect backend services from abuse and overload.
+## Run
+Requires Java 21 and Maven.
 
-## 🛠️ Tech Stack
-- Java
-- Spring Boot
-- Maven
-- REST APIs
-
-## 📦 Project Archive
-The full source code is provided in `spring-boot-rate-limiter-api.zip` in this repository. Download and unzip it to explore or run the project.
-
-## 🚀 Getting Started
-
-### Prerequisites
-- JDK (use the version specified in `pom.xml`)
-- Maven, or use the Maven wrapper (`./mvnw`) if included in the archive
-
-### 1. Unzip the project
 ```bash
-unzip spring-boot-rate-limiter-api.zip
-cd spring-boot-rate-limiter-api
+mvn spring-boot:run
+# listens on http://localhost:8086
 ```
-If the extracted folder has a different name, `cd` into that folder (the one containing `pom.xml`).
 
-### 2. Run the tests
+Defaults (configurable in `application.properties`): 5 requests per 60 seconds.
+
+## Endpoints
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/healthz` | Health check and tracked key count |
+| POST | `/api/rate-limit/check` | Consume one token for a key |
+| GET | `/api/rate-limit/status/{key}` | Peek at a bucket without consuming |
+| DELETE | `/api/rate-limit/{key}` | Reset a bucket |
+
+```bash
+curl -X POST localhost:8086/api/rate-limit/check \
+  -H 'Content-Type: application/json' \
+  -d '{"key":"user-42","limit":3,"windowSeconds":60}'
+# {"key":"user-42","allowed":true,"limit":3,"windowSeconds":60,"remaining":2,"retryAfterMillis":0}
+```
+
+Responses include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and
+`Retry-After` headers. Changing `limit`/`windowSeconds` for an existing key
+recreates its bucket with the new settings.
+
+## Tests
 ```bash
 mvn test
 ```
-Or with the Maven wrapper: `./mvnw test`
 
-### 3. Run the application
-```bash
-mvn spring-boot:run
-```
-Or with the Maven wrapper: `./mvnw spring-boot:run`
-
-### 4. Port
-The application runs on port **8080** by default:
-
-```
-http://localhost:8080
-```
-To use a different port, set `server.port` in `src/main/resources/application.properties`, for example `server.port=8081`, then restart the application.
-
-## 👤 Author
-**Keshav Sharma** — Software Engineer
-- GitHub: https://github.com/Keshav2136
-- Portfolio: https://developer.fluxiondynamic.com
-- LinkedIn: https://www.linkedin.com/in/keshav2136
+## Notes / limits
+In-memory and single-instance by design: buckets live in a
+`ConcurrentHashMap` and reset on restart. For multiple instances, move the
+bucket state to Redis (e.g. a Lua token-bucket script) so limits are shared.
+No authentication; put it behind your gateway or add a filter that calls the
+service before forwarding requests.
