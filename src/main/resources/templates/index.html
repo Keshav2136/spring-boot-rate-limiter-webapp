@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8">
+<title>Rate Limiter</title><style>
+body{font-family:system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#1a1a1a}
+h1{margin-bottom:.2rem}.sub{color:#555;margin-top:0}
+.cards{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+.card{border:1px solid #ddd;border-radius:8px;padding:.8rem 1.2rem;min-width:110px}
+.card b{font-size:1.5rem;display:block}
+section{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem;border-bottom:1px solid #eee}
+input,select,textarea{padding:.4rem;margin:.2rem .4rem .2rem 0}
+button{padding:.45rem .9rem;cursor:pointer}
+.msg{background:#e6f4ea;padding:.6rem;border-radius:6px}.err{background:#fde8e8;padding:.6rem;border-radius:6px}
+.inline{display:inline}code{background:#f3f3f3;padding:.1rem .3rem;border-radius:4px}
+</style></head><body>
+<h1>Rate Limiter</h1><p class="sub">Token-bucket limiter: bursts up to the limit, then 429 with Retry-After. REST API remains available under <code>/api</code>.</p>
+<p class="msg" th:if="${message}" th:text="${message}"></p>
+<p class="err" th:if="${error}" th:text="${error}"></p>
+<div class="cards"><div class="card"><b th:text="${trackedKeys}">0</b>Tracked keys</div></div>
+<section th:if="${decision}"><h2>Decision</h2>
+<table><tr><th>Key</th><th>Allowed</th><th>Limit</th><th>Window (s)</th><th>Remaining</th><th>Retry after (ms)</th></tr>
+<tr><td th:text="${decision.key()}"></td><td th:text="${decision.allowed()}"></td>
+<td th:text="${decision.limit()}"></td><td th:text="${decision.windowSeconds()}"></td>
+<td th:text="${decision.remaining()}"></td><td th:text="${decision.retryAfterMillis()}"></td></tr></table></section>
+<section><h2>Consume one token (check)</h2>
+<form method="post" th:action="@{/check}">
+ <input name="key" placeholder="Key (user id, API key, IP...)" required maxlength="200">
+ <input name="limit" type="number" min="1" placeholder="Limit (optional)">
+ <input name="windowSeconds" type="number" min="1" placeholder="Window seconds (optional)">
+ <button type="submit">Check</button></form>
+<p>Defaults come from <code>rate-limit.default-limit</code> /
+<code>rate-limit.default-window-seconds</code> in application.properties.
+Changing limit/window for an existing key recreates its bucket.</p></section>
+<section><h2>Peek at a bucket (no token consumed)</h2>
+<form method="get" th:action="@{/}"><input name="statusKey" placeholder="Key" required>
+<button type="submit">Status</button></form></section>
+<section><h2>Reset a bucket</h2>
+<form method="post" th:action="@{/reset}"><input name="key" placeholder="Key" required>
+<button type="submit">Reset</button></form></section>
+</body></html>
